@@ -73,7 +73,7 @@ class RadiusService:
                 try:
                     start_time = datetime.strptime(start_time_str, '%Y-%m-%d %H:%M:%S')
                     elapsed = int((datetime.now() - start_time).total_seconds())
-                except:
+                except (TypeError, ValueError):
                     elapsed = 3600 # Default to 1 hour
                     
                 # Update accounting info

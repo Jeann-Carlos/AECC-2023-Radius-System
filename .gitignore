@@ -11,3 +11,7 @@ venv/
 *.sqlite3
 *service-account*.json
 aecc-flask2023-*.json
+
+# Runtime data
+instance/
+.pytest_cache/

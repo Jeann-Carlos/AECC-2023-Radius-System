@@ -6,7 +6,7 @@ class PiholeService:
     @staticmethod
     def add_to_newly_registered_file(mac_address):
         """Appends MAC address to Newly_Registered_Members.txt for compatibility with legacy components."""
-        file_path = os.path.join(Config.BASE_DIR, '..', '..', 'Newly_Registered_Members.txt')
+        file_path = Config.LEGACY_MEMBERS_FILE
         # Ensure directory exists
         dir_name = os.path.dirname(file_path)
         if dir_name and not os.path.exists(dir_name):
@@ -66,7 +66,7 @@ class PiholeService:
         Implements the logic of the original driverProgram.
         Reads Newly_Registered_Members.txt, compares with client_by_group and updates accordingly.
         """
-        file_path = os.path.join(Config.BASE_DIR, '..', '..', 'Newly_Registered_Members.txt')
+        file_path = Config.LEGACY_MEMBERS_FILE
         if not os.path.exists(file_path):
             print(f"Legacy registration text file not found at {file_path}")
             return False

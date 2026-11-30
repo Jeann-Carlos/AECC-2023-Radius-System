@@ -1,6 +1,7 @@
 import os
 import sqlite3
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 
 def init_databases():
@@ -127,6 +128,9 @@ def init_databases():
 
     # 2. Initialize Pi-hole gravity.db mock if it does not exist
     if not os.path.exists(Config.PIHOLE_DB_PATH):
+        ph_dir = os.path.dirname(Config.PIHOLE_DB_PATH)
+        if ph_dir:
+            os.makedirs(ph_dir, exist_ok=True)
         print(f"Pi-hole gravity.db not found at {Config.PIHOLE_DB_PATH}. Creating mock file...")
         conn_ph = sqlite3.connect(Config.PIHOLE_DB_PATH)
         c_ph = conn_ph.cursor()
@@ -174,6 +178,15 @@ def init_databases():
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+
+    if app.config.get('TRUST_PROXY'):
+        # Use the client address from one trusted reverse proxy hop.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    if not app.config.get('SECRET_KEY_FROM_ENV'):
+        app.logger.warning('SECRET_KEY is not set; using a random key for this run.')
+    if not app.config.get('ADMIN_PASSWORD'):
+        app.logger.warning('ADMIN_PASSWORD is not set; the admin area is locked.')
 
     # Initialize SQLite databases
     init_databases()

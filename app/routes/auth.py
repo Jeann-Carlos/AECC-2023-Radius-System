@@ -13,8 +13,9 @@ def link_your_device():
     error = None
     success_data = None
     
-    # Auto-detect IP
-    user_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
+    # Client address. ProxyFix rewrites remote_addr when TRUST_PROXY is set, so a
+    # client cannot spoof its address with an X-Forwarded-For header.
+    user_ip = request.remote_addr
     if user_ip == '::1':
         user_ip = '127.0.0.1'
 
@@ -28,16 +29,13 @@ def link_your_device():
             # 2. Get client MAC address
             mac_address = get_mac_address(ip=user_ip)
             
-            # Localhost dev fallback or mock mode MAC generator
-            is_local = user_ip in ('127.0.0.1', 'localhost', '::1')
-            if (not mac_address or mac_address == '00:00:00:00:00:00') and (current_app.config['MOCK_MODE'] or is_local):
-                # Deterministic mock MAC from student ID hash for testing
-                seed = sum(ord(c) for c in student_id)
-                random.seed(seed)
-                mac_address = f"02:AE:CC:{random.randint(10,99)}:{random.randint(10,99)}:{random.randint(10,99)}"
-                print(f"[Dev Mode] Mocked MAC {mac_address} for localhost client {user_ip}")
-            
-            if mac_address and mac_address != -1:
+            # Mock mode only: derive a stable, locally administered test MAC
+            if (not mac_address or mac_address == '00:00:00:00:00:00') and current_app.config['MOCK_MODE']:
+                rng = random.Random(sum(ord(c) for c in student_id))
+                mac_address = "02:AE:CC:" + ":".join(f"{rng.randint(0, 255):02X}" for _ in range(3))
+                print(f"[Mock mode] Using test MAC {mac_address} for client {user_ip}")
+
+            if mac_address and mac_address != '00:00:00:00:00:00':
                 mac_address = mac_address.upper()
                 
                 # 3. Register in local database & RADIUS tables

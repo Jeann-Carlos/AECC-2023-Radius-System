@@ -1,87 +1,83 @@
 # AECC RADIUS & Network Management System
 
-This repository contains the restructured, premium web portal and network authentication system for the **Asociación Estudiantil de Ciencias de Cómputos (AECC)** at the University of Puerto Rico, Río Piedras Campus (UPRRP).
+[![CI](https://github.com/Jeann-Carlos/AECC-2023-Radius-System/actions/workflows/ci.yml/badge.svg)](https://github.com/Jeann-Carlos/AECC-2023-Radius-System/actions/workflows/ci.yml)
 
-The system integrates a modern public website, a self-service student MAC-address linking portal, and a high-fidelity administrative cockpit with standard FreeRADIUS and Pi-hole databases.
+Web portal and network access system for the **Asociación Estudiantil de Ciencias de Cómputos (AECC)** at the University of Puerto Rico, Río Piedras. Students register their own devices (MAC addresses) after their membership is checked against the club roster in Google Sheets. The portal then writes FreeRADIUS and Pi-hole records so the device gets on the club network, and admins manage access from a dashboard.
 
----
+## Features
 
-## Technical Stack & Architecture
+- **Self-service device registration:** a student enters their ID and phone number, the roster check runs, and the device MAC is added to FreeRADIUS and the Pi-hole client group.
+- **Admin dashboard:** RADIUS authentication logs, session statistics, and per-device Active/Blocked toggles.
+- **FreeRADIUS-compatible schema:** `radcheck`, `radreply`, `radusergroup`, `radpostauth`, and `radacct` in SQLite.
+- **Pi-hole group management** through the `gravity.db` client and group tables.
+- **Mock mode** for development: runs with local test data when Google Sheets or Pi-hole is not configured.
 
-- **Backend:** Python + Flask (Application Factory pattern, blueprints, session security).
-- **Frontend:** HTML5 + Vanilla CSS (Custom dark-theme design system, glassmorphism, responsive flex/grid layouts, dynamic micro-animations) + Vanilla JavaScript (AJAX endpoints, Chart.js).
-- **Databases:**
-  - **RADIUS Database (`radius.db`):** Standard FreeRADIUS-compliant SQLite schema containing `radcheck`, `radreply`, `radusergroup`, `radpostauth`, and `radacct` tables. Direct integration ready for local FreeRADIUS servers.
-  - **Pi-hole Database (`gravity.db`):** Interfaces with Pi-hole DNS group-based configurations to control routing access rules.
-- **Integrations:** Google Sheets API validation for student organization registration.
+## Tech stack
 
----
+Python 3.10+, Flask 3, SQLite, Google Sheets API (read-only service account), HTML/CSS/JavaScript with Chart.js, pytest.
 
-## Directory Structure
-
-```
-AECC-2023-Radius-System/
-├── run.py                          # Main launcher script
-├── config.py                       # Application configuration variables
-├── requirements.txt                # System Python dependencies
-├── radius.db                       # Local SQLite RADIUS database (auto-generated)
-├── gravity.db                      # Local SQLite Pi-hole database (auto-generated mock)
-└── app/                            # Core application package
-    ├── __init__.py                 # Flask factory & database initializers
-    ├── models.py                   # Data Access Objects (DAO) for SQL queries
-    ├── routes/                     # Blueprint routing layer
-    │   ├── main.py                 # Public static web views (Home, FAQ, Store, etc.)
-    │   ├── auth.py                 # Self-service MAC registration/detection wizard
-    │   └── admin.py                # Administration control cockpit & REST APIs
-    ├── services/                   # Business integration layer
-    │   ├── google_sheets.py        # Student credentials sheets validator
-    │   ├── pihole.py               # Pi-hole group access manager
-    │   └── radius.py               # RADIUS logs & session simulators
-    ├── static/                     # Assets & frontend styles
-    │   ├── css/style.css           # Premium vanilla CSS design system
-    │   ├── js/main.js              # Global dynamic behaviors
-    │   ├── js/dashboard.js         # Cockpit interactive AJAX logic
-    │   └── images/                 # Event photos & organization logos
-    └── templates/                  # Reusable HTML5 templates
-```
-
----
-
-## Setup and Quick Start
-
-### 1. Prerequisites
-
-Make sure you have Python 3 installed. Install the required system packages:
+## Getting started
 
 ```bash
+git clone https://github.com/Jeann-Carlos/AECC-2023-Radius-System.git
+cd AECC-2023-Radius-System
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-### 2. Local Development / Simulation Mode
-
-If you run the application without Google Sheets credentials or a running Pi-hole instance, the system will **automatically initialize in Local Simulation Mode**:
-- Creates `radius.db` and a dummy `gravity.db` database inside the project root.
-- Seeds them with initial test users, simulated RADIUS authentication logs, and session statistics.
-- Validates logins with test student IDs: e.g., ID: `12345` / Phone: `555-5555` or ID: `802111222` / Phone: `7875551234`.
-
-### 3. Launching the Portal
-
-Start the Flask server:
-
-```bash
+cp .env.example .env               # then set SECRET_KEY and ADMIN_PASSWORD
 python run.py
 ```
 
-Open your browser and navigate to:
-- **Public Portal & Registration:** [http://localhost:8080](http://localhost:8080)
-- **Administrative Cockpit:** [http://localhost:8080/admin](http://localhost:8080/admin)
-  - *Default Admin Credentials:* Username: `admin` | Password: `aecc2026`
+Open http://localhost:8085 for the portal and http://localhost:8085/admin for the dashboard.
 
----
+The admin area stays locked until `ADMIN_PASSWORD` is set. There is no default password.
 
-## Production Configurations
+## Configuration
 
-For live deployments:
-1. Place your Google Service Account credentials JSON file named `aecc-flask2023-f18201f75c25.json` in the root folder.
-2. Edit `config.py` to point `PIHOLE_DB_PATH` to your live Pi-hole `gravity.db` file.
-3. Configure your local FreeRADIUS `mods-enabled/sql` module to read from the generated sqlite database `radius.db`.
+All settings come from environment variables (or a `.env` file). See `.env.example`.
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `SECRET_KEY` | Flask session signing key | random per run (sessions end on restart) |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Admin dashboard login | `admin` / *(unset: admin locked)* |
+| `GOOGLE_SHEETS_CREDENTIALS` | Service account JSON file | `service-account.json` |
+| `GOOGLE_SHEET_ID` / `GOOGLE_SHEET_RANGE` | Member roster sheet (columns: student ID, phone) | *(empty)* / `A1:B100` |
+| `RADIUS_DB_PATH` | FreeRADIUS SQLite database | `instance/radius.db` |
+| `PIHOLE_DB_PATH` | Pi-hole `gravity.db` | `instance/gravity.db` |
+| `LEGACY_MEMBERS_FILE` | Text file read by the original Pi-hole driver script | `instance/Newly_Registered_Members.txt` |
+| `MOCK_MODE` | Force mock mode on or off | on when Sheets or Pi-hole is missing |
+| `TRUST_PROXY` | Read the client IP from one reverse-proxy hop | `false` |
+| `SESSION_COOKIE_SECURE` | Send the session cookie over HTTPS only | `false` |
+| `FLASK_RUN_HOST` / `FLASK_RUN_PORT` / `FLASK_DEBUG` | Server options | `0.0.0.0` / `8085` / off |
+
+### Mock mode
+
+Without Google Sheets credentials, a sheet ID, or a Pi-hole database, the app starts in mock mode. It creates `instance/radius.db` and a stand-in `instance/gravity.db`, seeds test data, and accepts these test students: `12345` / `555-5555` and `802111222` / `7875551234`. Test accounts are never accepted outside mock mode, and a failed Google Sheets lookup is treated as "not a member".
+
+### Production
+
+1. Create a Google Cloud service account with read-only access to the roster sheet and save its key as `service-account.json` (ignored by git), or point `GOOGLE_SHEETS_CREDENTIALS` at it.
+2. Set `GOOGLE_SHEET_ID`, `SECRET_KEY`, `ADMIN_PASSWORD`, and `PIHOLE_DB_PATH`.
+3. Point the FreeRADIUS `mods-enabled/sql` module at the same SQLite file as `RADIUS_DB_PATH`.
+4. Run behind a reverse proxy with HTTPS, and set `TRUST_PROXY=true` and `SESSION_COOKIE_SECURE=true`.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+## Project structure
+
+```
+run.py                  # entry point
+config.py               # settings read from the environment
+app/
+  __init__.py           # app factory and database setup
+  models.py             # SQL data access
+  routes/               # main (public pages), auth (device registration), admin
+  services/             # google_sheets, pihole, radius
+  static/, templates/   # frontend
+tests/                  # pytest suite (runs in mock mode)
+```

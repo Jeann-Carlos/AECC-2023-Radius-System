@@ -1,3 +1,5 @@
+import hmac
+
 from flask import Blueprint, render_template, request, redirect, url_for, session, jsonify, flash
 from config import Config
 from app.models import RadiusModel
@@ -6,8 +8,20 @@ from app.services.radius import RadiusService
 
 admin_bp = Blueprint('admin', __name__)
 
+VALID_STATUSES = ('Active', 'Blocked')
+
+
 def is_logged_in():
     return session.get('admin_logged_in', False)
+
+
+def credentials_match(username, password):
+    """Constant-time check; always fails while ADMIN_PASSWORD is unset."""
+    if not Config.ADMIN_PASSWORD:
+        return False
+    user_ok = hmac.compare_digest((username or '').encode(), Config.ADMIN_USERNAME.encode())
+    pass_ok = hmac.compare_digest((password or '').encode(), Config.ADMIN_PASSWORD.encode())
+    return user_ok and pass_ok
 
 @admin_bp.route('/admin/login', methods=['GET', 'POST'])
 def login():
@@ -19,7 +33,10 @@ def login():
         username = request.form.get('username')
         password = request.form.get('password')
         
-        if username == Config.ADMIN_USERNAME and password == Config.ADMIN_PASSWORD:
+        if not Config.ADMIN_PASSWORD:
+            error = 'Admin login is disabled until ADMIN_PASSWORD is configured.'
+        elif credentials_match(username, password):
+            session.clear()
             session['admin_logged_in'] = True
             flash('Successfully logged in as administrator.', 'success')
             return redirect(url_for('admin.dashboard'))
@@ -83,6 +100,8 @@ def api_toggle_status():
     
     if not student_id or not new_status or not mac_address:
         return jsonify({'error': 'Missing parameters'}), 400
+    if new_status not in VALID_STATUSES:
+        return jsonify({'error': 'Status must be Active or Blocked'}), 400
         
     # 1. Update in local db
     RadiusModel.update_device_status(student_id, new_status)
