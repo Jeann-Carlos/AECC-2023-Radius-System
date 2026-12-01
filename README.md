@@ -81,3 +81,8 @@ app/
   static/, templates/   # frontend
 tests/                  # pytest suite (runs in mock mode)
 ```
+
+## License
+
+- The code is released under the MIT license. See [`LICENSE`](LICENSE).
+- The photos and logos in `app/static/images` belong to the AECC and the people pictured, and are not covered by that license.
